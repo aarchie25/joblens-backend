@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from pydantic import BaseModel
 from ai.jd_analyzer import analyze_job_description
 from ai.resume_scorer import extract_text_from_pdf, score_resume
+from ai.cover_letter import generate_cover_letter
 import os
 import tempfile
 
@@ -28,6 +29,13 @@ supabase = create_client(
 class AnalyzeRequest(BaseModel):
     job_id: str
     job_description: str
+
+class CoverLetterRequest(BaseModel):
+    job_id: str
+    company: str
+    role: str
+    job_description: str
+    resume_text: str
 
 # ─── Routes ───────────────────────────────────────
 @app.get("/")
@@ -57,33 +65,41 @@ async def score_resume_endpoint(
     resume: UploadFile = File(...)
 ):
     try:
-        # Save uploaded PDF temporarily
         with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
             tmp.write(await resume.read())
             tmp_path = tmp.name
 
-        # Extract text from PDF
         resume_text = extract_text_from_pdf(tmp_path)
 
         if not resume_text.strip():
             raise HTTPException(
                 status_code=400,
-                detail="Could not extract text from PDF. Make sure it's not a scanned image."
+                detail="Could not extract text from PDF."
             )
 
-        # Score the resume
         result = score_resume(resume_text, job_description)
 
-        # Save score to database
         supabase.table("jobs").update({
             "resume_score": result["score"],
             "ai_analysis": result
         }).eq("id", job_id).execute()
 
-        # Cleanup temp file
         os.unlink(tmp_path)
 
         return result
 
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/generate-cover-letter")
+async def cover_letter_endpoint(req: CoverLetterRequest):
+    try:
+        letter = generate_cover_letter(
+            resume_text=req.resume_text,
+            job_description=req.job_description,
+            company=req.company,
+            role=req.role
+        )
+        return {"cover_letter": letter}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
