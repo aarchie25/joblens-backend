@@ -47,6 +47,42 @@ def test_db():
     result = supabase.table("jobs").select("count").execute()
     return {"database": "connected ✅", "result": result.data}
 
+@app.get("/stats")
+def get_stats():
+    try:
+        result = supabase.table("jobs").select("*").execute()
+        jobs = result.data
+
+        total = len(jobs)
+        applied = len([j for j in jobs if j["status"] == "applied"])
+        interview = len([j for j in jobs if j["status"] == "interview"])
+        offer = len([j for j in jobs if j["status"] == "offer"])
+        rejected = len([j for j in jobs if j["status"] == "rejected"])
+
+        scores = [j["resume_score"] for j in jobs if j["resume_score"]]
+        avg_score = round(sum(scores) / len(scores), 1) if scores else 0
+
+        response_rate = round((interview / total) * 100, 1) if total > 0 else 0
+        offer_rate = round((offer / total) * 100, 1) if total > 0 else 0
+
+        return {
+            "total": total,
+            "applied": applied,
+            "interview": interview,
+            "offer": offer,
+            "rejected": rejected,
+            "avg_score": avg_score,
+            "response_rate": response_rate,
+            "offer_rate": offer_rate,
+            "funnel": [
+                {"stage": "Applied", "count": total},
+                {"stage": "Interview", "count": interview},
+                {"stage": "Offer", "count": offer},
+            ]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @app.post("/analyze-jd")
 async def analyze_jd(req: AnalyzeRequest):
     try:
@@ -85,7 +121,6 @@ async def score_resume_endpoint(
         }).eq("id", job_id).execute()
 
         os.unlink(tmp_path)
-
         return result
 
     except Exception as e:
