@@ -15,12 +15,12 @@ app = FastAPI(title="JobLens API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-supabase = create_client(
+    allow_origins=[
+        "http://localhost:3000",
+        "https://sage-pegasus-2284f3.netlify.app",
+        "https://prismatic-rugelach-157682.netlify.app"
+    ],
+supabase=create_client(
     os.getenv("SUPABASE_URL"),
     os.getenv("SUPABASE_KEY")
 )
@@ -38,32 +38,32 @@ class CoverLetterRequest(BaseModel):
     resume_text: str
 
 # ─── Routes ───────────────────────────────────────
-@app.get("/")
+@ app.get("/")
 def root():
     return {"message": "JobLens API is running! 🚀"}
 
-@app.get("/test-db")
+@ app.get("/test-db")
 def test_db():
-    result = supabase.table("jobs").select("count").execute()
+    result=supabase.table("jobs").select("count").execute()
     return {"database": "connected ✅", "result": result.data}
 
-@app.get("/stats")
+@ app.get("/stats")
 def get_stats():
     try:
-        result = supabase.table("jobs").select("*").execute()
-        jobs = result.data
+        result=supabase.table("jobs").select("*").execute()
+        jobs=result.data
 
-        total = len(jobs)
-        applied = len([j for j in jobs if j["status"] == "applied"])
-        interview = len([j for j in jobs if j["status"] == "interview"])
-        offer = len([j for j in jobs if j["status"] == "offer"])
-        rejected = len([j for j in jobs if j["status"] == "rejected"])
+        total=len(jobs)
+        applied=len([j for j in jobs if j["status"] == "applied"])
+        interview=len([j for j in jobs if j["status"] == "interview"])
+        offer=len([j for j in jobs if j["status"] == "offer"])
+        rejected=len([j for j in jobs if j["status"] == "rejected"])
 
-        scores = [j["resume_score"] for j in jobs if j["resume_score"]]
-        avg_score = round(sum(scores) / len(scores), 1) if scores else 0
+        scores=[j["resume_score"] for j in jobs if j["resume_score"]]
+        avg_score=round(sum(scores) / len(scores), 1) if scores else 0
 
-        response_rate = round((interview / total) * 100, 1) if total > 0 else 0
-        offer_rate = round((offer / total) * 100, 1) if total > 0 else 0
+        response_rate=round((interview / total) * 100, 1) if total > 0 else 0
+        offer_rate=round((offer / total) * 100, 1) if total > 0 else 0
 
         return {
             "total": total,
@@ -83,10 +83,10 @@ def get_stats():
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/analyze-jd")
+@ app.post("/analyze-jd")
 async def analyze_jd(req: AnalyzeRequest):
     try:
-        analysis = analyze_job_description(req.job_description)
+        analysis=analyze_job_description(req.job_description)
         supabase.table("jobs").update({
             "ai_analysis": analysis
         }).eq("id", req.job_id).execute()
@@ -94,18 +94,18 @@ async def analyze_jd(req: AnalyzeRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/score-resume")
+@ app.post("/score-resume")
 async def score_resume_endpoint(
-    job_id: str = Form(...),
-    job_description: str = Form(...),
-    resume: UploadFile = File(...)
+    job_id: str=Form(...),
+    job_description: str=Form(...),
+    resume: UploadFile=File(...)
 ):
     try:
         with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
             tmp.write(await resume.read())
-            tmp_path = tmp.name
+            tmp_path=tmp.name
 
-        resume_text = extract_text_from_pdf(tmp_path)
+        resume_text=extract_text_from_pdf(tmp_path)
 
         if not resume_text.strip():
             raise HTTPException(
@@ -113,7 +113,7 @@ async def score_resume_endpoint(
                 detail="Could not extract text from PDF."
             )
 
-        result = score_resume(resume_text, job_description)
+        result=score_resume(resume_text, job_description)
 
         supabase.table("jobs").update({
             "resume_score": result["score"],
@@ -126,10 +126,10 @@ async def score_resume_endpoint(
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/generate-cover-letter")
+@ app.post("/generate-cover-letter")
 async def cover_letter_endpoint(req: CoverLetterRequest):
     try:
-        letter = generate_cover_letter(
+        letter=generate_cover_letter(
             resume_text=req.resume_text,
             job_description=req.job_description,
             company=req.company,
